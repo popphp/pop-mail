@@ -39,4 +39,27 @@ class ClientTest extends TestCase
         $this->assertNull($client->getConnectionString());
     }
 
+    public function testIsOpenWithOpenConnection()
+    {
+        $client = new Client\Imap('domain.com', 993);
+        $this->assertFalse($client->isOpen());
+
+        // imap_open() returns an IMAP\Connection object as of PHP 8.1, not a resource.
+        // A stand-in object is used here because IMAP\Connection is an internal class
+        // that cannot be instantiated without a live mailbox server.
+        $connection = new \ReflectionProperty($client, 'connection');
+        $connection->setValue($client, new \stdClass());
+        $this->assertTrue($client->isOpen());
+    }
+
+    public function testIsOpenWithFailedConnection()
+    {
+        $client = new Client\Imap('domain.com', 993);
+
+        // imap_open() returns false when the connection could not be established
+        $connection = new \ReflectionProperty($client, 'connection');
+        $connection->setValue($client, false);
+        $this->assertFalse($client->isOpen());
+    }
+
 }

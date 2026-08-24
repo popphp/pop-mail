@@ -33,22 +33,44 @@ class Smtp extends Smtp\EsmtpTransport implements TransportInterface
     /**
      * Create a new SMTP transport
      *
-     * @param string           $host
+     * Accepts either positional arguments or an options array as the first argument,
+     * keyed by 'host', 'port', 'username', 'password' and 'encryption'.
+     *
+     * @param array|string     $host
      * @param int              $port
      * @param ?string          $security
      * @param ?BufferInterface $buffer
      * @param ?array           $handlers
      */
     public function __construct(
-        string $host = 'localhost', int $port = 25, ?string $security = null, ?BufferInterface $buffer = null, ?array $handlers = null
+        array|string $host = 'localhost', int $port = 25, ?string $security = null, ?BufferInterface $buffer = null,
+        ?array $handlers = null
     )
     {
+        $options = [];
+
+        // Accept an options array as the first argument, matching how the API-driven
+        // transports (Mailgun, Sendgrid, Ses) are constructed and how the README
+        // documents the SMTP transport
+        if (is_array($host)) {
+            $options  = $host;
+            $host     = $options['host'] ?? 'localhost';
+            $port     = (int)($options['port'] ?? $port);
+            $security = $options['encryption'] ?? $security;
+        }
+
         parent::__construct($buffer, $handlers);
 
         $this->setHost($host);
         $this->setPort($port);
         if ($security !== null) {
             $this->setEncryption($security);
+        }
+        if (!empty($options['username'])) {
+            $this->setUsername($options['username']);
+        }
+        if (!empty($options['password'])) {
+            $this->setPassword($options['password']);
         }
     }
 
@@ -66,15 +88,7 @@ class Smtp extends Smtp\EsmtpTransport implements TransportInterface
             throw new Exception('Error: The required credentials were not provided.');
         }
 
-        $smtp = new Smtp($options['host'], $options['port']);
-        $smtp->setUsername($options['username'])
-            ->setPassword($options['password']);
-
-        if (isset($options['encryption'])) {
-            $smtp->setEncryption($options['encryption']);
-        }
-
-        return $smtp;
+        return new Smtp($options);
     }
 
     /**

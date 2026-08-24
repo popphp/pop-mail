@@ -132,11 +132,17 @@ class Imap extends AbstractMailClient
     /**
      * Determine if the mailbox connection has been opened
      *
+     * As of PHP 8.1, imap_open() returns an IMAP\Connection object rather than a
+     * resource, so is_resource() reports false even on a live connection. The
+     * property is only ever assigned from imap_open(), which returns either that
+     * object or false, so ruling out the null (never opened) and false (failed to
+     * open) states is what actually identifies an open connection here.
+     *
      * @return bool
      */
     public function isOpen(): bool
     {
-        return is_resource($this->connection);
+        return (($this->connection !== null) && ($this->connection !== false));
     }
 
     /**
