@@ -67,6 +67,29 @@ class MessageTest extends TestCase
         $this->assertInstanceOf('Pop\Mail\Message\Attachment', $mailMessage->getParts()[2]);
     }
 
+    /**
+     * Regression: Pop\Mime\Message::parseMessage() used to put a
+     * non-multipart message's content into a synthetic nested Part instead
+     * of setting it directly on the message, so hasParts() was the only way
+     * to detect it. Message::parse() only checked hasParts(), so a genuine
+     * single-part email (no boundary) silently produced a body-less message.
+     */
+    public function testParseNonMultipartMessage()
+    {
+        $raw = "Subject: Hello World\r\n"
+             . "To: test@test.com\r\n"
+             . "Content-Type: text/plain\r\n"
+             . "\r\n"
+             . "This is the text message.";
+
+        $mailMessage = Message::parse($raw);
+
+        $this->assertInstanceOf('Pop\Mail\Message', $mailMessage);
+        $this->assertEquals(1, count($mailMessage->getParts()));
+        $this->assertInstanceOf('Pop\Mail\Message\Text', $mailMessage->getParts()[0]);
+        $this->assertEquals('This is the text message.', $mailMessage->getParts()[0]->getContent());
+    }
+
     public function testLoadExceptionNoSubject()
     {
         $this->expectException('Pop\Mail\Exception');

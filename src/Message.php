@@ -848,8 +848,11 @@ class Message extends MimeMessage
             throw new Exception('Error: There is no to address in the message contents');
         }
 
-        if ($parsedMessage->hasParts()) {
-            $parts = MailPart::parseParts($parsedMessage->getParts());
+        if ($parsedMessage->hasParts() || $parsedMessage->hasBody()) {
+            // A non-multipart message has no nested parts - pop-mime's parseMessage()
+            // sets its body directly on $parsedMessage instead (see pop-mime's
+            // docs/POP-MIME.md "Gotchas" section)
+            $parts = MailPart::parseParts($parsedMessage->hasParts() ? $parsedMessage->getParts() : [$parsedMessage]);
 
             foreach ($parts as $part) {
                 if ($part->attachment) {
