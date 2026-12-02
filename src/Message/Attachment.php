@@ -31,7 +31,7 @@ class Attachment extends Part
     /**
      * The original on-disk path this attachment was created from, if any.
      * Deliberately diverges from parent::getFilename() (which returns the
-     * basename, decoded from headers) - three transports need the real
+     * basename, decoded from headers) - the Mailgun transport needs the real
      * openable path for curl_file_create().
      * @var ?string
      */

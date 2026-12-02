@@ -56,6 +56,36 @@ class MailgunTest extends TestCase
         $this->assertEquals('application/pdf', $attachmentFile->mime);
     }
 
+    public function testMailgunSendWithInMemoryAttachmentPostsDecodedContent()
+    {
+        $transport = new Transport\Mailgun(json_encode(['api_url' => 'https://api.mailgun.net/v3/example.com/messages', 'api_key' => 'MY_API_KEY']));
+
+        $mock = new Mock();
+        $mock->queue(new Response([
+            'code'    => 200,
+            'headers' => ['Content-Type' => 'application/json'],
+            'body'    => json_encode(['id' => '<20260808.abc@example.com>', 'message' => 'Queued. Thank you.']),
+        ]));
+        $transport->getClient()->setHandler($mock);
+
+        $message = new Message('Test Subject!');
+        $message->setTo('root@localhost')
+            ->setFrom('root@localhost')
+            ->addText('Hey, this is a test!')
+            ->attachFileFromStream("a,b\n1,2\n", 'data.csv');
+
+        // Rendering base64-encodes the stored body; the transport must still send the original bytes
+        $message->render();
+
+        $transport->send($message);
+
+        $attachmentFile = $mock->getLastRequest()->getData()->getData('attachment[0]');
+        $this->assertInstanceOf('CURLStringFile', $attachmentFile);
+        $this->assertEquals("a,b\n1,2\n", $attachmentFile->data);
+        $this->assertEquals('data.csv', $attachmentFile->postname);
+        $this->assertEquals('text/csv', $attachmentFile->mime);
+    }
+
     public function testMailgunMissingOptionsThrows()
     {
         $this->expectException('Pop\Mail\Transport\Exception');

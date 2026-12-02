@@ -47,12 +47,39 @@ class SendgridTest extends TestCase
 
         $this->assertEquals('CustomValue', $sentFields['headers']['X-Custom-Header']);
         $this->assertEquals('application/pdf', $sentFields['attachments'][0]['type']);
+        $this->assertEquals(base64_encode(file_get_contents(__DIR__ . '/../tmp/test.pdf')), $sentFields['attachments'][0]['content']);
         $this->assertEquals('root@localhost', $sentFields['personalizations'][0]['to'][0]['email']);
         $this->assertEquals('Root User', $sentFields['personalizations'][0]['to'][0]['name']);
         $this->assertEquals('CC User', $sentFields['personalizations'][1]['cc'][0]['name']);
         $this->assertEquals('BCC User', $sentFields['personalizations'][2]['bcc'][0]['name']);
         $this->assertEquals('From User', $sentFields['from']['name']);
         $this->assertEquals('Reply User', $sentFields['reply_to']['name']);
+    }
+
+    public function testSendgridSendWithInMemoryAttachmentPostsDecodedContent()
+    {
+        $transport = new Transport\Sendgrid(json_encode(['api_url' => 'https://api.sendgrid.com/v3/mail/send', 'api_key' => 'MY_API_KEY']));
+
+        $mock = new Mock();
+        $mock->queue(new Response(['code' => 202, 'headers' => [], 'body' => '']));
+        $transport->getClient()->setHandler($mock);
+
+        $message = new Message('Test Subject!');
+        $message->setTo('root@localhost')
+            ->setFrom('root@localhost')
+            ->addText('Hey, this is a test!')
+            ->attachFileFromStream("a,b\n1,2\n", 'data.csv');
+
+        // Rendering base64-encodes the stored body; the transport must still send the original bytes
+        $message->render();
+
+        $transport->send($message);
+
+        $sentFields = json_decode($mock->getLastRequest()->getData()->getDataContent(), true);
+
+        $this->assertEquals(base64_encode("a,b\n1,2\n"), $sentFields['attachments'][0]['content']);
+        $this->assertEquals('data.csv', $sentFields['attachments'][0]['filename']);
+        $this->assertEquals('text/csv', $sentFields['attachments'][0]['type']);
     }
 
     public function testSendgridMissingOptionsThrows()

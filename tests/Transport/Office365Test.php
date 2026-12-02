@@ -52,8 +52,44 @@ class Office365Test extends TestCase
         $sentFields  = json_decode($sentRequest->getData()->getDataContent(), true);
 
         $this->assertEquals('application/pdf', $sentFields['message']['attachments'][0]['contentType']);
+        $this->assertEquals(base64_encode(file_get_contents(__DIR__ . '/../tmp/test.pdf')), $sentFields['message']['attachments'][0]['contentBytes']);
         $this->assertEquals('root', $sentFields['message']['toRecipients'][0]['emailAddress']['name']);
         $this->assertStringEndsWith('/ACCOUNT_ID/sendmail', $sentRequest->getUriAsString(false));
+    }
+
+    public function testOffice365SendWithInMemoryAttachmentPostsDecodedContent()
+    {
+        $office365 = new Transport\Office365();
+        $office365->createClient(json_encode([
+            'client_id'     => 'CLIENT_ID',
+            'client_secret' => 'CLIENT_SECRET',
+            'scope'         => 'https://graph.microsoft.com/.default',
+            'tenant_id'     => 'TENANT_ID',
+            'account_id'    => 'ACCOUNT_ID',
+        ]));
+        $office365->setToken('ACCESS_TOKEN');
+        $office365->setTokenExpires(time() + 1000);
+
+        $mock = new Mock();
+        $mock->queue(new Response(['code' => 202, 'headers' => ['Content-Type' => 'text/plain'], 'body' => '']));
+        $office365->getClient()->setHandler($mock);
+
+        $message = new Message('Test Subject!');
+        $message->setTo('root@localhost')
+            ->setFrom('root@localhost')
+            ->addText('Hey, this is a test!')
+            ->attachFileFromStream("a,b\n1,2\n", 'data.csv');
+
+        // Rendering base64-encodes the stored body; the transport must still send the original bytes
+        $message->render();
+
+        $office365->send($message);
+
+        $sentFields = json_decode($mock->getLastRequest()->getData()->getDataContent(), true);
+
+        $this->assertEquals(base64_encode("a,b\n1,2\n"), $sentFields['message']['attachments'][0]['contentBytes']);
+        $this->assertEquals('data.csv', $sentFields['message']['attachments'][0]['name']);
+        $this->assertEquals('text/csv', $sentFields['message']['attachments'][0]['contentType']);
     }
 
     public function testOffice365SendWithBareAddressesOmitsNameFromEmailAddress()

@@ -157,7 +157,7 @@ class Office365 extends AbstractOffice365 implements TransportInterface
                 }
                 $fields['message']['attachments'][] = [
                     '@odata.type'  =>  "#microsoft.graph.fileAttachment",
-                    'contentBytes' => base64_encode(file_get_contents($part->getFilename())),
+                    'contentBytes' => base64_encode($part->getContents()),
                     'contentType'  => $contentType,
                     'name'         => $part->getBasename(),
                 ];

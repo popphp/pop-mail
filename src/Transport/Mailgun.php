@@ -90,7 +90,10 @@ class Mailgun extends AbstractHttp implements TransportInterface
                 if (str_contains($contentType, ';')) {
                     $contentType = trim(substr($contentType, 0, strpos($contentType, ';')));
                 }
-                $fields['attachment[' . $i . ']'] = curl_file_create($part->getFilename(), $contentType, $part->getBasename());
+                // Stream on-disk attachments from their source path; send in-memory ones from their decoded content
+                $fields['attachment[' . $i . ']'] = ($part->getFilename() !== null) ?
+                    curl_file_create($part->getFilename(), $contentType, $part->getBasename()) :
+                    new \CURLStringFile($part->getContents(), $part->getBasename(), $contentType);
                 $i++;
             }
         }

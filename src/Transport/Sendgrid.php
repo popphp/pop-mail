@@ -180,7 +180,7 @@ class Sendgrid extends AbstractHttp implements TransportInterface
                     $contentType = trim(substr($contentType, 0, strpos($contentType, ';')));
                 }
                 $fields['attachments'][] = [
-                    'content'     => base64_encode(file_get_contents($part->getFilename())),
+                    'content'     => base64_encode($part->getContents()),
                     'type'        => $contentType,
                     'filename'    => $part->getBasename(),
                     'disposition' => 'attachment'
